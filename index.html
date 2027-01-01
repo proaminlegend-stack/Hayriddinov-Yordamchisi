@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Jarvis</title>
+<meta name="claude:search" content="Ovozli yordamchi Jarvis: rangli uchqunlardan iborat jonli shar. Buyruq aytiladi yoki yoziladi, u javob beradi, YouTube’dan qidiradi. Sharni bir marta bosib, u bilan uzluksiz suhbatlashish mumkin.">
+<style>
+:root{color-scheme:dark;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+*{box-sizing:border-box}
+body{margin:0;background:#05040f;color:#eef;font:16px/1.5 system-ui,sans-serif}
+main{max-width:520px;margin:auto;padding:16px;text-align:center}
+canvas{width:100%;aspect-ratio:1;display:block;cursor:pointer}
+button,input,a.b{font:inherit;color:#eef;background:#17133a;border:1px solid #4b3fa8;border-radius:12px;padding:10px 14px;text-decoration:none;display:inline-block}
+button{cursor:pointer}
+form{display:flex;gap:8px;margin:10px 0}
+input{flex:1;min-width:0}
+#say{min-height:48px}
+#links,#sites{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:8px 0}
+small{color:#a9a6d0}
+</style>
+</head>
+<body>
+<main>
+<canvas id="c" aria-label="Jarvis shari: gapirish uchun bosing"></canvas>
+<p id="say" aria-live="polite">Suhbatni boshlash uchun sharni bosing.</p>
+<div id="links"></div>
+<form id="f"><input id="t" placeholder="yoki shu yerga yozing" aria-label="Buyruq"><button>Yuborish</button></form>
+<form id="kf"><input id="k" type="password" placeholder="Gemini API kaliti" aria-label="Gemini API kaliti" autocomplete="off"><button>Saqlash</button></form>
+<p><small>Buyruqlar: “YouTube’dan lofi musiqa qidir”, “soat necha” yoki istalgan savol. To‘xtatish uchun sharni yana bosing.</small></p>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const cv=$('c'),x=cv.getContext('2d');
+let energy=0,mode=0;
+const P=Array.from({length:900},(_,i)=>{const y=1-2*(i+.5)/900,r=Math.sqrt(1-y*y),a=i*2.39996;return{x:Math.cos(a)*r,y,z:Math.sin(a)*r,h:Math.random()*360,s:Math.random()*6.28}});
+function size(){cv.width=cv.height=cv.clientWidth*(devicePixelRatio||1)}
+addEventListener('resize',size);size();
+const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function draw(ms){
+ const t=calm?0:ms/1000,W=cv.width,R=W*.34;
+ energy+=((mode?1:0)-energy)*.06;
+ x.globalCompositeOperation='source-over';x.fillStyle='rgba(5,4,15,.28)';x.fillRect(0,0,W,W);
+ x.globalCompositeOperation='lighter';
+ const c=Math.cos(t*.4),s=Math.sin(t*.4);
+ for(const p of P){
+  const k=1+Math.sin(t*(2+energy*6)+p.s+p.y*5)*(.05+energy*.18);
+  const X=p.x*c-p.z*s,Z=p.x*s+p.z*c,d=(Z+2)/3;
+  x.fillStyle=`hsla(${(p.h+t*40)%360},100%,65%,${d})`;
+  x.beginPath();x.arc(W/2+X*R*k,W/2+p.y*R*k,W*.004*d*(1+energy),0,7);x.fill();
+ }
+ requestAnimationFrame(draw);
+}
+requestAnimationFrame(draw);
+
+function speak(m){
+ $('say').textContent=m;
+ if(!window.speechSynthesis){$('say').textContent=m+' (bu oynada ovoz yo‘q, Chrome’da oching)';listen();return}
+ speechSynthesis.cancel();
+ const u=new SpeechSynthesisUtterance(m),v=speechSynthesis.getVoices();
+ const pick=v.find(a=>a.lang.startsWith('uz'))||v.find(a=>a.lang.startsWith('tr'))||v.find(a=>a.lang.startsWith('en'))||v[0];
+ if(pick){u.voice=pick;u.lang=pick.lang}else u.lang='en-US';
+ speechSynthesis.resume();
+ u.onstart=()=>mode=1;u.onend=u.onerror=()=>{if(cur!==u)return;mode=0;listen()};
+ cur=u;speechSynthesis.speak(u);
+}
+
+let cur=null,talking=false,rec=null,busy=false;
+function open(u){
+ const a=document.createElement('a');a.className='b';a.href=u;a.target='_blank';a.rel='noopener';a.textContent='YouTube’ni ochish';
+ $('links').replaceChildren(a);
+ try{const w=window.open(u,'_blank');if(w){w.opener=null;return true}}catch(e){}
+ return false;
+}
+let ai=null,history=[];
+window.claude?.use('sample').then(s=>ai=s).catch(()=>{});
+
+async function run(q){
+ q=q.trim();if(!q)return;
+ $('links').replaceChildren();
+ const l=q.toLowerCase().replace(/[’‘'`ʻʼ]/g,'').replace(/^jarvis[,.!]?\s*/,'');
+ if(/y(ou|u)\s?t[uy](be|b)/.test(l)){
+  const s=l.replace(/y(ou|u)\s?t[uy](be|b)(dan|da|ni)?/g,'').replace(/\b(qidirib ber|qidir|top|och|qoy|qo.y)\b/g,'').trim();
+  const u=s?'https://www.youtube.com/results?search_query='+encodeURIComponent(s):'https://youtube.com';
+  return speak(open(u)?'YouTube ochildi.':'Tayyor. Tugmani bosing.');
+ }
+ if(/soat necha|vaqt necha/.test(l)){const d=new Date();return speak(`Hozir soat ${d.getHours()}, ${d.getMinutes()} daqiqa.`)}
+ const ask=ai||(key&&gemini);
+ if(!ask)return speak('Savollarga javob berishim uchun Gemini kalitini kiriting.');
+ $('say').textContent='O‘ylayapman…';mode=1;busy=true;
+ const msg=[...history.slice(-6),{role:'user',content:q}];
+ try{
+  const r=await ask([{role:'user',content:'Sen Jarvis ismli yordamchisan. O‘zbek tilida, 1–3 qisqa gap bilan, belgilarsiz javob ber.'},{role:'assistant',content:'Xo‘p.'},...msg],{cache:false});
+  history=[...msg,{role:'assistant',content:r.text}];
+  busy=false;mode=0;speak(r.text);
+ }catch(e){busy=false;mode=0;speak('Javob olib bo‘lmadi. Xato: '+(e.message||e.code)+'. Birozdan keyin urinib ko‘ring.')}
+}
+let key='';
+try{key=localStorage.getItem('gkey')||''}catch(e){}
+$('kf').onsubmit=e=>{e.preventDefault();key=$('k').value.trim();try{localStorage.setItem('gkey',key)}catch(e){}$('k').value='';$('say').textContent=key?'Kalit saqlandi.':'Kalit o‘chirildi.'};
+async function gemini(msg){
+ const res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({contents:msg.map(m=>({role:m.role==='assistant'?'model':'user',parts:[{text:m.content}]}))})});
+ if(!res.ok)throw new Error(res.status);
+ const d=await res.json();
+ return{text:d.candidates[0].content.parts.map(p=>p.text||'').join('')};
+}
+$('f').onsubmit=e=>{e.preventDefault();if(busy)return;rec?.abort();run($('t').value);$('t').value=''};
+
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+const noMic='Bu yerda mikrofon ishlamayapti. Sahifani Chrome brauzerida oching yoki yozib yuboring.';
+function listen(){
+ if(!talking||rec||busy)return;
+ const r=rec=new SR();r.lang='uz-UZ';let heard='';
+ r.onstart=()=>{mode=1;$('say').textContent+=' (eshityapman…)'};
+ r.onresult=e=>heard=e.results[0][0].transcript;
+ r.onerror=e=>{if(/not-allowed|audio-capture|service|network|language/.test(e.error)){talking=false;$('say').textContent=noMic}};
+ r.onend=()=>{if(rec!==r)return;rec=null;mode=0;if(heard)run(heard);else if(talking&&!speechSynthesis?.speaking)setTimeout(()=>{$('say').textContent='Gapiring.';listen()},400)};
+ try{r.start()}catch(e){rec=null}
+}
+cv.onclick=()=>{
+ if(!SR){$('say').textContent=noMic;return}
+ talking=!talking;cur=null;window.speechSynthesis?.cancel();
+ if(talking){speak('Eshitaman.')}else{rec?.abort();mode=0;$('say').textContent='Suhbat to‘xtadi.'}
+};
+</script>
+</body>
+</html>
