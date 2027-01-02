@@ -99,7 +99,7 @@ async function run(q){
  $('links').replaceChildren();
  const l=q.toLowerCase().replace(/[’‘'`ʻʼ]/g,'').replace(/^jarvis[,.!]?\s*/,'');
  const apps=[[/telegram/,'tg://resolve?domain=telegram','Telegram'],[/instagram/,'https://www.instagram.com','Instagram'],[/whats?app|votsap|vatsap/,'https://wa.me','WhatsApp'],[/tiktok/,'https://www.tiktok.com','TikTok'],[/xarita|maps/,'https://maps.google.com','Xarita'],[/pochta|gmail/,'https://mail.google.com','Gmail'],[/telefon/,'tel:','Telefon'],[/sms/,'sms:','SMS']];
- const app=/\b(och|ochib ber|oching)\b/.test(l)&&apps.find(a=>a[0].test(l));
+ const app=/\boch|открой|оч/.test(l)&&apps.find(a=>a[0].test(l.replace('телеграм','telegram').replace('инстаграм','instagram')));
  if(app)return speak(open(app[1],app[2]+'ni ochish')?app[2]+' ochilyapti.':'Tugmani bosing.');
  if(/y(ou|u)\s?t[uy](be|b)/.test(l)){
   const s=l.replace(/y(ou|u)\s?t[uy](be|b)(dan|da|ni)?/g,'').replace(/\b(qidirib ber|qidir|top|och|qoy|qo.y)\b/g,'').trim();
