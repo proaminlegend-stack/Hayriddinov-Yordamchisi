@@ -37,7 +37,7 @@ http.createServer(async (req, res) => {
     };
     // Google qidiruvi tarifda bo‘lmasa, qidiruvsiz qayta so‘raydi
     let r = await gemini('gemini-3.8-flash', { ...ask, tools: [{ google_search: {} }] });
-    if (!r.ok) r = await gemini('gemini-3.8-flash', ask);
+    if (!r.ok) r = await gemini('gemini-3.5-flash-lite', ask);
     if (!r.ok) return send(r.status, {});
     const d = await r.json();
     send(200, { text: d.candidates[0].content.parts.map(p => p.text || '').join('') });
